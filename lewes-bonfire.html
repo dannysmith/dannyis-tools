@@ -1,0 +1,528 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Lewes on the Fifth</title>
+<meta name="description" content="Explore Lewes Bonfire Night on a map: the six societies' fire sites, where the processions form up and march, and a rough timeline of the evening you can scrub through.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alfa+Slab+One&family=Libre+Franklin:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: night map of the town on the left, a programme-style panel on the right; a time scrubber runs the evening 5pm to midnight. Dark by design (it's a night event), single theme. */
+:root{
+  color-scheme: dark;
+  --night:#121014;      /* page ground */
+  --ink:#1b181d;        /* panel ground */
+  --chalk:#efe6d8;      /* main text, like chalk downland */
+  --ash:#a59c92;        /* secondary text */
+  --soot:#3a3438;       /* rules, street casing */
+  --street:#4c4448;     /* streets on the map */
+  --ember:#ff8a3d;      /* accent: torchlight */
+  --river:#1d3346;
+  --display:"Alfa Slab One", "Rockwell", Georgia, serif;
+  --body:"Libre Franklin", "Helvetica Neue", Arial, sans-serif;
+  --mono:"IBM Plex Mono", ui-monospace, Menlo, monospace;
+  /* society colours, taken from their smugglers' jumpers where they read on a dark map */
+  --cliffe:#f2f2f2; --borough:#5aa2ff; --comsq:#f2c230; --waterloo:#ff4d3d; --southst:#c79a62; --southover:#e05ca0;
+  padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+img{max-width:100%}
+html,body{background:var(--night);color:var(--chalk)}
+body{font-family:var(--body);font-size:15px;line-height:1.5;margin:0;
+  padding-left:max(16px, env(safe-area-inset-left, 0px));padding-right:max(16px, env(safe-area-inset-right, 0px));padding-block:20px 40px}
+a{color:var(--ember)}
+h1,h2,h3{font-family:var(--display);font-weight:400;letter-spacing:.01em;text-wrap:balance;margin:0}
+header{max-width:1400px;margin:0 auto 14px;display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 18px}
+header h1{font-size:clamp(28px,5vw,46px);line-height:1;color:var(--chalk)}
+header h1 span{color:var(--ember)}
+header p{margin:0;color:var(--ash);max-width:62ch;font-size:14px}
+.wrap{max-width:1400px;margin:0 auto;display:grid;grid-template-columns:minmax(0,1.45fr) minmax(0,1fr);gap:18px;align-items:start}
+@media (max-width:900px){.wrap{grid-template-columns:minmax(0,1fr)}}
+.mapcol{position:sticky;top:max(10px, env(safe-area-inset-top, 0px));display:flex;flex-direction:column;gap:10px;min-width:0}
+@media (max-width:900px){.mapcol{position:static}}
+.mapbox{position:relative;background:#0d0c0f;border:1px solid var(--soot);border-radius:6px;overflow:hidden;touch-action:none}
+.mapbox svg{display:block;width:100%;height:auto;aspect-ratio:1000/757;cursor:grab;user-select:none}
+.mapbox svg.drag{cursor:grabbing}
+.zoom{position:absolute;right:10px;top:10px;display:flex;flex-direction:column;gap:4px}
+.zoom button{width:34px;height:34px;border-radius:4px;border:1px solid var(--soot);background:rgba(27,24,29,.9);color:var(--chalk);font:600 18px var(--body);cursor:pointer}
+.zoom button:focus-visible,.chip:focus-visible,.tab:focus-visible,input:focus-visible,.ev:focus-visible{outline:2px solid var(--ember);outline-offset:2px}
+.legend{display:flex;flex-wrap:wrap;gap:6px}
+.chip{display:inline-flex;align-items:center;gap:6px;font:500 12.5px var(--body);color:var(--chalk);background:var(--ink);border:1px solid var(--soot);border-radius:99px;padding:5px 10px 5px 7px;cursor:pointer}
+.chip i{width:12px;height:12px;border-radius:50%;background:var(--c);box-shadow:0 0 0 2px rgba(0,0,0,.5) inset}
+.chip[aria-pressed="false"]{opacity:.4}
+.clock{background:var(--ink);border:1px solid var(--soot);border-radius:6px;padding:10px 12px;display:flex;flex-direction:column;gap:6px}
+.clock .row{display:flex;align-items:baseline;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.clock .now{font:500 26px var(--mono);color:var(--ember);font-variant-numeric:tabular-nums}
+.clock .label{font-size:11px;text-transform:uppercase;letter-spacing:.12em;color:var(--ash)}
+.clock .happening{font-size:13.5px;color:var(--chalk);min-height:2.6em}
+.clock .happening b{font-weight:600}
+input[type=range]{width:100%;accent-color:var(--ember);font-size:16px}
+.ticks{display:flex;justify-content:space-between;font:11px var(--mono);color:var(--ash)}
+.clock .btns{display:flex;gap:6px}
+.clock .btns button{font:500 12px var(--body);background:transparent;color:var(--chalk);border:1px solid var(--soot);border-radius:4px;padding:4px 9px;cursor:pointer}
+
+.panel{background:var(--ink);border:1px solid var(--soot);border-radius:6px;min-width:0}
+.tabs{display:flex;border-bottom:1px solid var(--soot);overflow-x:auto}
+.tab{flex:1 0 auto;background:none;border:0;color:var(--ash);font:600 13px var(--body);letter-spacing:.04em;padding:12px 14px;cursor:pointer;border-bottom:2px solid transparent}
+.tab[aria-selected="true"]{color:var(--chalk);border-bottom-color:var(--ember)}
+.pane{padding:14px 16px 18px}
+.pane h2{font-size:22px;margin:4px 0 8px}
+.pane h3{font-size:17px;margin:0}
+.note{font-size:12.5px;color:var(--ash);margin:0 0 12px;max-width:65ch}
+.tl{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
+.ev{display:grid;grid-template-columns:58px 10px minmax(0,1fr);gap:0 10px;padding:9px 6px;border-top:1px solid var(--soot);cursor:pointer;border-radius:4px}
+.ev:hover{background:#231f25}
+.ev.on{background:#2a1f1a}
+.ev .t{font:500 13px var(--mono);color:var(--ash);font-variant-numeric:tabular-nums;padding-top:1px}
+.ev.on .t{color:var(--ember)}
+.ev .dot{width:10px;height:10px;border-radius:50%;background:var(--c);margin-top:5px}
+.ev .what{font-size:14px;font-weight:600}
+.ev .where{font-size:12.5px;color:var(--ash)}
+.src{font:11px var(--mono);color:var(--ash);border:1px solid var(--soot);border-radius:3px;padding:0 4px;margin-left:4px;white-space:nowrap}
+.src.off{color:var(--ember);border-color:#6b4026}
+.cards{display:flex;flex-direction:column;gap:12px}
+.card{border:1px solid var(--soot);border-left:4px solid var(--c);border-radius:4px;padding:11px 13px;cursor:pointer;background:#17151a}
+.card.sel{background:#241d1f;border-color:var(--c)}
+.card .top{display:flex;justify-content:space-between;gap:10px;align-items:baseline;flex-wrap:wrap}
+.card .big{font:500 15px var(--mono);color:var(--ember);white-space:nowrap}
+.card p{margin:6px 0 0;font-size:13.5px;max-width:65ch}
+.card dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:3px 12px;margin:8px 0 0;font-size:13px}
+.card dt{color:var(--ash);font-size:11.5px;text-transform:uppercase;letter-spacing:.08em;padding-top:2px}
+.card dd{margin:0}
+.hist p{font-size:14px;max-width:65ch;margin:0 0 10px}
+.hist .yr{font:500 13px var(--mono);color:var(--ember);margin-right:6px}
+.sources{font-size:12.5px;color:var(--ash);margin-top:14px;border-top:1px solid var(--soot);padding-top:10px}
+.sources ul{padding-left:18px;margin:6px 0 0}
+.info{position:absolute;left:10px;bottom:10px;right:56px;max-width:360px;background:rgba(20,18,22,.96);border:1px solid var(--soot);border-left:4px solid var(--c,var(--ember));border-radius:4px;padding:9px 12px;font-size:13px}
+.info b{display:block;font-size:14px}
+.info button{position:absolute;right:4px;top:2px;background:none;border:0;color:var(--ash);font-size:18px;cursor:pointer}
+/* map svg classes */
+.st{fill:none;stroke:var(--street);stroke-linecap:round;stroke-linejoin:round}
+.stl{font:500 10px var(--body);fill:#7d7378;letter-spacing:.04em}
+.rv{fill:none;stroke:var(--river);stroke-width:9;stroke-linecap:round;stroke-linejoin:round}
+.rl{fill:none;stroke:#3b3540;stroke-width:2;stroke-dasharray:6 4}
+.rt{fill:none;stroke-linecap:round;stroke-linejoin:round;transition:opacity .25s, stroke-width .25s}
+.rt.dim{opacity:.18}
+.rt.hot{filter:url(#glow)}
+.mk text{font:600 11px var(--body);fill:var(--chalk);paint-order:stroke;stroke:#0d0c0f;stroke-width:3px}
+.mk{cursor:pointer}
+.mk.dim{opacity:.35}
+@media (prefers-reduced-motion:reduce){.rt{transition:none}.flame{animation:none!important}}
+@keyframes flick{0%,100%{opacity:.85;transform:scale(1)}50%{opacity:1;transform:scale(1.15)}}
+.flame{transform-box:fill-box;transform-origin:center;animation:flick 1.6s ease-in-out infinite}
+.hid{display:none}
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Lewes <span>on the Fifth</span></h1>
+  <p>Where the six town societies form up, where they march, where the fires are, and roughly when. Times follow the same pattern every year; drag the clock to see who is where.</p>
+</header>
+
+<div class="wrap">
+  <div class="mapcol">
+    <div class="mapbox" id="mapbox">
+      <svg id="map" viewBox="0 0 1000 757" role="img" aria-label="Map of Lewes showing bonfire society fire sites and procession routes">
+        <defs>
+          <filter id="glow" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="3" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+          <radialGradient id="fireg"><stop offset="0" stop-color="#ffe08a"/><stop offset=".45" stop-color="#ff8a3d"/><stop offset="1" stop-color="#ff8a3d" stop-opacity="0"/></radialGradient>
+        </defs>
+        <rect x="-2000" y="-2000" width="5000" height="5000" fill="#0d0c0f"/>
+        <g id="base"></g>
+        <g id="routes"></g>
+        <g id="marks"></g>
+      </svg>
+      <div class="zoom"><button id="zin" aria-label="Zoom in">+</button><button id="zout" aria-label="Zoom out">−</button><button id="zrs" aria-label="Reset view" style="font-size:13px">⤢</button></div>
+      <div class="info" id="info" hidden></div>
+    </div>
+    <div class="legend" id="legend"></div>
+    <div class="clock">
+      <div class="row"><span class="label">On the night, around</span><span class="now" id="now">20:30</span></div>
+      <input type="range" id="clock" min="0" max="420" step="5" value="210" aria-label="Time of evening">
+      <div class="ticks"><span>17:00</span><span>19:00</span><span>21:00</span><span>23:00</span><span>00:00</span></div>
+      <div class="happening" id="happening"></div>
+      <div class="btns"><button id="showall">Show all routes</button><button id="play">▶ Play the evening</button></div>
+    </div>
+  </div>
+
+  <div class="panel">
+    <div class="tabs" role="tablist">
+      <button class="tab" role="tab" aria-selected="true" data-p="p-time">Timings</button>
+      <button class="tab" role="tab" aria-selected="false" data-p="p-fire">Fire sites</button>
+      <button class="tab" role="tab" aria-selected="false" data-p="p-soc">Societies</button>
+      <button class="tab" role="tab" aria-selected="false" data-p="p-hist">History</button>
+    </div>
+    <section class="pane" id="p-time">
+      <h2>The evening, hour by hour</h2>
+      <p class="note">Times marked <span class="src off">programme</span> come from a society's own published programme. The rest are typical of recent years, pieced together from past programmes and local press; expect them to drift by 15–30 minutes. Tap a row to see it on the map.</p>
+      <ol class="tl" id="tl"></ol>
+    </section>
+    <section class="pane" id="p-fire" hidden>
+      <h2>The six fire sites</h2>
+      <p class="note">Each society processes to its own field on the edge of town, lights the bonfire, destroys its effigies and tableau, then fires an aerial display. Most are ticketed and sell out; none are suitable for anyone who can't stand for long or manage hills.</p>
+      <div class="cards" id="fires"></div>
+    </section>
+    <section class="pane" id="p-soc" hidden>
+      <h2>Who's who</h2>
+      <p class="note">Tell the societies apart by their smugglers' striped jumpers and their pioneer costumes at the head of each procession.</p>
+      <div class="cards" id="socs"></div>
+    </section>
+    <section class="pane hist" id="p-hist" hidden>
+      <h2>Why Lewes does it like this</h2>
+      <div id="hist"></div>
+      <div class="sources">
+        <b>Sources</b>
+        <ul>
+          <li><a href="https://www.lewesbonfire.com/nov-5th" target="_blank" rel="noopener">Lewes Borough Bonfire Society: Nov 5th programme</a></li>
+          <li><a href="https://www.cliffebonfire.com/firesite-tickets/" target="_blank" rel="noopener">Cliffe Bonfire Society: firesite tickets 2026</a></li>
+          <li><a href="https://www.visitlewes.co.uk/information/lewes-bonfire" target="_blank" rel="noopener">Visit Lewes: Lewes Bonfire</a></li>
+          <li><a href="https://www.sussexliving.com/news-post/lewes-bonfire-2025-what-to-expect-when-it-s-happening-and-why-locals-say-don-t-travel-in" target="_blank" rel="noopener">Sussex Living: Lewes Bonfire 2025</a></li>
+          <li><a href="https://www.lewes-eastbourne.gov.uk/article/2300/Lewes-bonfire-sites-and-processions" target="_blank" rel="noopener">Lewes &amp; Eastbourne Councils: sites and processions</a></li>
+          <li><a href="https://www.bognor.co.uk/news/where-to-see-the-processions-1298672" target="_blank" rel="noopener">Sussex Express: where to see the processions</a></li>
+          <li>Sussex Express society previews (Cliffe, Waterloo, Southover, Commercial Square, South Street)</li>
+          <li><a href="https://en.wikipedia.org/wiki/Lewes_Bonfire" target="_blank" rel="noopener">Wikipedia: Lewes Bonfire</a></li>
+          <li><a href="https://cliffebonfire.com/a-brief-history-of-cliffe-bonfire/bonfire-key-dates" target="_blank" rel="noopener">Cliffe Bonfire Society: key dates</a></li>
+          <li><a href="https://historicengland.org.uk/listing/the-list/list-entry/1043879" target="_blank" rel="noopener">Historic England: Martyrs' Memorial</a></li>
+        </ul>
+        <p style="margin:8px 0 0">Routes on the map are drawn from routes described in programmes and press over recent years and follow the streets approximately. Map positions are hand-plotted, not survey-accurate.</p>
+      </div>
+    </section>
+  </div>
+</div>
+
+<script type="module">
+// ---------- projection ----------
+const LON0=-0.020, LAT0=50.886, M=3.23;
+const P=([la,lo])=>[((lo-LON0)*70240/M), ((LAT0-la)*111200/M)];
+const path=pts=>pts.map((p,i)=>{const [x,y]=P(p);return (i?'L':'M')+x.toFixed(1)+' '+y.toFixed(1)}).join(' ');
+const NS='http://www.w3.org/2000/svg';
+const el=(tag,attrs={},parent)=>{const e=document.createElementNS(NS,tag);for(const k in attrs)e.setAttribute(k,attrs[k]);if(parent)parent.appendChild(e);return e};
+
+// ---------- named points ----------
+const L={
+ stannes:[50.8726,0.0014], blackhorse:[50.8728,0.0002], westrdW:[50.8731,-0.0022], prison:[50.8728,-0.0048],
+ wll:[50.8721,0.0054], stmich:[50.8722,0.0072], lawcourts:[50.8725,0.0090], townhall:[50.8730,0.0101],
+ warmem:[50.87342,0.01112], albionS:[50.8736,0.0128], schoolbot:[50.8738,0.0144], cliffebr:[50.8741,0.0160],
+ cliffemid:[50.8743,0.0175], cliffecorner:[50.8746,0.0190], dorset:[50.8751,0.0197],
+ eastgateN:[50.8751,0.0140], phoenix:[50.8758,0.0151], phoenixE:[50.8763,0.0172], mallrbt:[50.8766,0.0191],
+ albionN:[50.8749,0.0129], friars:[50.8728,0.0146], lansdown:[50.8716,0.0143], station:[50.8708,0.0136],
+ mtf1:[50.8699,0.0132], mtf2:[50.8684,0.0136], mtf3:[50.8668,0.0139],
+ rlane1:[50.8735,0.0164], rlane2:[50.8726,0.0166],
+ southst1:[50.8736,0.0199], southst2:[50.8726,0.0208], snowdrop:[50.8716,0.0212],
+ marketS:[50.8748,0.0110], marketlane:[50.8741,0.0106], fisherN:[50.8745,0.0099],
+ kingshead:[50.8692,0.0045], swan:[50.8684,0.0004], belllane:[50.8679,-0.0012], winter:[50.8664,-0.0032],
+ delaware:[50.8679,-0.0056], brightonrd:[50.8703,-0.0063], keereS:[50.8700,0.0059], keereN:[50.8719,0.0060],
+ nev1:[50.8752,-0.0072], nev2:[50.8775,-0.0102], nev3:[50.8792,-0.0125], motor:[50.8805,-0.0142],
+ comsq:[50.8762,0.0068], whitehill:[50.8752,0.0080], off1:[50.8785,0.0040], off2:[50.8806,0.0018],
+ kingsley:[50.8815,-0.0002], meridian:[50.8826,-0.0020], eridge:[50.8834,-0.0034],
+ mall1:[50.8778,0.0187], spences:[50.8790,0.0178],
+ // fire sites
+ F_borough:[50.8817,-0.0158], F_comsq:[50.8843,-0.0044], F_waterloo:[50.8800,0.0150],
+ F_southst:[50.8712,0.0170], F_cliffe:[50.8663,0.0152], F_southover:[50.8680,0.0114],
+ martyrs:[50.8753,0.0229], castle:[50.8738,0.0079]
+};
+
+// ---------- base map ----------
+const base=document.getElementById('base');
+el('path',{d:path([[50.8875,0.0072],[50.8850,0.0083],[50.8822,0.0100],[50.8795,0.0127],[50.8770,0.0146],[50.8758,0.0153],[50.8741,0.0160],[50.8722,0.0171],[50.8702,0.0180],[50.8682,0.0176],[50.8660,0.0168],[50.8630,0.0175]]),class:'rv'},base);
+el('path',{d:path([[50.8674,-0.0030],[50.8690,0.0045],[50.8700,0.0100],[50.8708,0.0136],[50.8705,0.0175],[50.8699,0.0230],[50.8696,0.0260]]),class:'rl'},base);
+el('path',{d:path([[50.8708,0.0136],[50.8722,0.0118],[50.8745,0.0118]]),class:'rl'},base);
+const streets=[
+ [[L.prison,L.westrdW,L.blackhorse,L.stannes,L.wll,L.stmich,L.lawcourts,L.townhall,L.warmem,L.albionS,L.schoolbot,L.cliffebr,L.cliffemid,L.cliffecorner],5],
+ [[L.cliffecorner,L.dorset,L.mallrbt,L.mall1,L.spences,[50.8805,0.0170]],3.5],
+ [[L.schoolbot,L.eastgateN,L.phoenix,L.phoenixE,L.mallrbt],3.5],
+ [[L.albionS,L.albionN,L.eastgateN],2.2],
+ [[L.schoolbot,L.friars,L.lansdown,L.station,L.mtf1,L.mtf2,L.mtf3],2.6],
+ [[L.townhall,[50.8718,0.0112],L.station],2.4],
+ [[L.cliffebr,L.rlane1,L.rlane2],2],
+ [[L.cliffecorner,L.southst1,L.southst2,L.snowdrop,[50.8700,0.0215]],2.6],
+ [[L.warmem,L.marketS,[50.8762,0.0112]],2.6],
+ [[L.townhall,L.fisherN],2],
+ [[L.prison,L.nev1,L.nev2,L.nev3,L.motor,L.F_borough],3],
+ [[L.prison,L.brightonrd,L.delaware,[50.8670,-0.0062]],3],
+ [[L.delaware,L.winter,L.belllane,L.swan,L.kingshead,[50.8694,0.0068],[50.8699,0.0090],L.mtf1],2.6],
+ [[L.keereN,L.keereS],1.8],
+ [[L.stannes,[50.8740,0.0030],L.whitehill,L.comsq,L.off1,L.off2,[50.8835,0.0002],[50.8860,-0.0010]],3],
+ [[L.off2,L.kingsley,L.meridian,L.eridge,L.F_comsq],2],
+ [[L.stannes,[50.8717,-0.0005],[50.8714,-0.0022],L.westrdW],1.6],
+ [[L.mtf3,[50.8660,0.0175]],1.6]
+];
+streets.forEach(([pts,w])=>el('path',{d:path(pts),class:'st','stroke-width':w},base));
+const slabels=[["High Street",[50.8721,0.0033],-2],["School Hill",[50.8734,0.0126],5],["Cliffe High St",[50.8747,0.0170],5],["Western Road",[50.8734,-0.0030],-8],["Nevill Road",[50.8770,-0.0108],-45],["South St",[50.8724,0.0212],-55],["Malling St",[50.8775,0.0200],-80],["Offham Road",[50.8796,0.0040],-40],["Mountfield Rd",[50.8690,0.0142],-85],["Southover High St",[50.8683,0.0025],5],["River Ouse",[50.8810,0.0110],-40],["Railway Land",[50.8700,0.0192],0],["Landport Bottom",[50.8834,-0.0175],0],["Cliffe Hill",[50.8762,0.0240],0],["Castle",L.castle,0]];
+slabels.forEach(([t,p,r])=>{const [x,y]=P(p);const tx=el('text',{x,y,class:'stl',transform:`rotate(${r} ${x} ${y})`,'text-anchor':'middle'},base);tx.textContent=t;if(t==='River Ouse')tx.setAttribute('fill','#3f6f93')});
+
+// ---------- societies ----------
+const SOC={
+ cliffe:{name:"Cliffe",c:"var(--cliffe)",hex:"#f2f2f2",founded:"1853",jumper:"Black and white",pioneers:"Vikings and French Revolutionaries",hq:"The Dorset, Malling Street",area:"Cliffe, Lansdown and South Malling",motto:"Nulli Secundus",
+   notes:"Joint oldest society and the most independent. Marches separately from the United Grand and still marches under the 'No Popery' banner, blowing up an effigy of Pope Paul V, the pope of 1605. Parades the giant heads of its 'Enemies of Bonfire'. At the fire site a society 'Bishop' harangues the crowd from a platform while being pelted with fireworks."},
+ borough:{name:"Lewes Borough",c:"var(--borough)",hex:"#5aa2ff",founded:"1853",jumper:"Blue and white",pioneers:"Celtic warriors and Tudors",hq:"YMCA, White Lion Lane (Westgate St)",area:"Western half of the town, around St Anne's",
+   notes:"Joint oldest, known as the Lewes Bonfire Society until 1859. Since 1863 it has carried the town's huge iron key, around 12kg, a sign that on the Fifth the 'Borough Boys' have the freedom of the streets. Runs up to eight processions in a night and ends with Bonfire Prayers outside the Law Courts. Ended blacking-up in its Zulu costumes in 2017."},
+ comsq:{name:"Commercial Square",c:"var(--comsq)",hex:"#f2c230",founded:"1855",jumper:"Gold and black",pioneers:"Native Americans and American Civil War soldiers",hq:"Brewers Arms, High Street (historically the Elephant & Castle, White Hill)",area:"St John's, north of the castle, plus Wallands and Landport",
+   notes:"Named after the little square on White Hill. Known for pointed, topical tableaux. Its fire site at Landport is free to enter."},
+ waterloo:{name:"Waterloo",c:"var(--waterloo)",hex:"#ff4d3d",founded:"Reformed 1964",jumper:"Red and white",pioneers:"Mongols, Greeks and Romans, plus a Tudor group",hq:"Forms up in Market Lane (Fisher St / Market St area)",area:"Market Street and around",
+   notes:"Its grand procession throws a blazing barrel into the Ouse from Phoenix Causeway on the way to the fire site. Fire site is free with a bucket collection, and is often recommended for families."},
+ southst:{name:"South Street",c:"var(--southst)",hex:"#c79a62",founded:"1913",jumper:"Brown and cream",pioneers:"Georgians, English Civil War soldiers and Lewes chalk miners",hq:"The Snowdrop, South Street",area:"South Street and the riverside below Cliffe Hill",
+   notes:"Founded for the children of Cliffe members, now all ages. Holds the earliest firework display so families can get home. Carries the 17 crosses for the martyrs and finishes by throwing its own tar barrel in the river, then Bonfire Prayers."},
+ southover:{name:"Southover",c:"var(--southover)",hex:"#e05ca0",founded:"1886, reformed 2005",jumper:"Red and black",pioneers:"Cluniac monks and buccaneers",hq:"King's Head / The Swan, Southover High Street",area:"Southover village, St Pancras and Cranedown",
+   notes:"Revived in 2005 with about 100 marchers. Monks nod to St Pancras Priory next door. Holds its own Remembrance service at St John the Baptist's as well as at the town memorial. Like Cliffe, it parades 'Enemies of Bonfire' heads."}
+};
+
+// ---------- fire sites ----------
+const FIRES=[
+ {soc:'southst',name:"Railway Land",p:L.F_southst,time:"from ~20:30",when:"Earliest display of the night",access:"Off Railway Lane, close to Cliffe Bridge and the precinct",ticket:"£10 from the TIC; under-16s free with an adult"},
+ {soc:'waterloo',name:"Malling Recreation Ground",p:L.F_waterloo,time:"from ~21:30",when:"Fire lit as the grand arrives",access:"Riverside behind Tesco, off Spences Lane",ticket:"Free, bucket collection"},
+ {soc:'borough',name:"Landport Bottom",p:L.F_borough,time:"~21:45, fireworks 22:00+",when:"Bonfire not usually lit before 21:30, display not before 22:00",access:"From Nevill Road via the private road up towards the racecourse (Motor Road). Big site with views over the town and the other displays",ticket:"£10 online or TIC"},
+ {soc:'comsq',name:"Landport",p:L.F_comsq,time:"~21:45",when:"After the grand from around 21:30",access:"Off Offham Road, through the Landport estate",ticket:"Free"},
+ {soc:'southover',name:"Convent Field",p:L.F_southover,time:"~21:45",when:"After the grand",access:"Entrance at the start of Mountfield Road, behind Lewes FC's Dripping Pan",ticket:"£10, TIC, King's Head and The Swan"},
+ {soc:'cliffe',name:"Ham Lane, behind the Leisure Centre",p:L.F_cliffe,time:"opens 21:00, fireworks ~22:15",when:"Society's own published timing",access:"Mountfield Road from the corner south of the station, to the end, then right into the field. Owned by the society since 2003",ticket:"£10 paper / ~£10.84 online. No facilities on site"}
+];
+
+// ---------- other points ----------
+const SPOTS=[
+ {name:"War Memorial",p:L.warmem,text:"The hub of the night. Every society lays its wreath here with the Last Post and a silence. The live stream broadcasts from here."},
+ {name:"Cliffe Bridge",p:L.cliffebr,text:"Barrel runs finish here and burning tar barrels go into the Ouse. Borough and Cliffe commanders have met here to exchange a symbolic key. One of the best places to see several societies."},
+ {name:"Town Hall (site of the Star Inn)",p:L.townhall,text:"The 17 Protestant martyrs were burned in front of the Star Inn, now the Town Hall, in 1555–57. Ten were held in its undercroft, which still exists."},
+ {name:"Martyrs' Memorial",p:L.martyrs,text:"Obelisk on Cliffe Hill, put up by public subscription in 1901, listing the 17 martyrs. You can see it from the High Street looking down School Hill."},
+ {name:"The Snowdrop",p:L.snowdrop,text:"South Street's HQ, on the site of Boulder Row, where Britain's deadliest avalanche killed eight people in December 1836."},
+ {name:"St Anne's Crescent",p:[50.8717,-0.0012],text:"Where Borough, Commercial Square, Waterloo and Southover form up for the United Grand Procession, with the visiting societies behind."}
+];
+
+// ---------- routes ----------
+const R={
+ b_barrel:{soc:'borough',name:"Borough barrel run",pts:[L.wll,L.stannes,L.blackhorse]},
+ b_mem:{soc:'borough',name:"Borough to the War Memorial",pts:[L.wll,L.stmich,L.lawcourts,L.townhall,L.warmem]},
+ united:{soc:'united',name:"United Grand Procession",pts:[[50.8717,-0.0012],[50.8714,-0.0022],L.westrdW,L.blackhorse,L.stannes,L.wll,L.stmich,L.lawcourts,L.townhall,L.warmem,L.albionS,L.schoolbot]},
+ b_bridge:{soc:'borough',name:"Borough to Cliffe Bridge",pts:[L.schoolbot,L.cliffebr,L.rlane1,L.rlane2]},
+ b_grand:{soc:'borough',name:"Borough grand to Landport Bottom",pts:[L.wll,L.stannes,L.blackhorse,L.westrdW,L.prison,L.nev1,L.nev2,L.nev3,L.motor,L.F_borough]},
+ b_final:{soc:'borough',name:"Borough final procession",pts:[L.wll,L.stmich,L.lawcourts,L.townhall,L.warmem]},
+ c_barrel:{soc:'cliffe',name:"Cliffe barrel runs",pts:[L.cliffecorner,L.cliffemid,L.cliffebr]},
+ c_mem:{soc:'cliffe',name:"Cliffe to the War Memorial",pts:[L.dorset,L.cliffecorner,L.cliffemid,L.cliffebr,L.schoolbot,L.albionS,L.warmem]},
+ c_grand:{soc:'cliffe',name:"Cliffe grand to Ham Lane",pts:[L.dorset,L.cliffecorner,L.cliffemid,L.cliffebr,L.schoolbot,L.eastgateN,L.albionN,L.albionS,L.schoolbot,L.friars,L.lansdown,L.station,L.mtf1,L.mtf2,L.mtf3,L.F_cliffe]},
+ w_mem:{soc:'waterloo',name:"Waterloo to the War Memorial",pts:[L.marketlane,L.marketS,L.warmem]},
+ w_grand:{soc:'waterloo',name:"Waterloo grand to Malling",pts:[L.marketlane,L.fisherN,L.townhall,L.warmem,L.albionS,L.schoolbot,L.eastgateN,L.phoenix,L.phoenixE,L.mallrbt,L.mall1,L.spences,L.F_waterloo]},
+ cs_mem:{soc:'comsq',name:"Commercial Square to the War Memorial",pts:[L.comsq,L.whitehill,[50.8740,0.0030],L.stannes,L.wll,L.stmich,L.lawcourts,L.townhall,L.warmem]},
+ cs_grand:{soc:'comsq',name:"Commercial Square grand to Landport",pts:[L.whitehill,L.comsq,L.off1,L.off2,L.kingsley,L.meridian,L.eridge,L.F_comsq]},
+ ss_mem:{soc:'southst',name:"South Street to the War Memorial",pts:[L.snowdrop,L.southst2,L.southst1,L.cliffecorner,L.cliffemid,L.cliffebr,L.schoolbot,L.albionS,L.warmem]},
+ ss_grand:{soc:'southst',name:"South Street grand to the Railway Land",pts:[L.snowdrop,L.southst2,L.southst1,L.cliffecorner,L.cliffemid,L.cliffebr,L.rlane1,L.rlane2,L.F_southst]},
+ so_town:{soc:'southover',name:"Southover grand and town procession",pts:[L.kingshead,L.swan,L.belllane,L.winter,L.delaware,L.brightonrd,L.prison,L.westrdW]},
+ so_fire:{soc:'southover',name:"Southover to Convent Field",pts:[L.keereN,L.keereS,[50.8694,0.0068],[50.8699,0.0090],L.mtf1,L.F_southover]}
+};
+const COLOR=s=>s==='united'?'#ff8a3d':SOC[s].hex;
+
+// ---------- events (minutes after 17:00) ----------
+const tm=s=>{const [h,m]=s.split(':').map(Number);return (h<17?h+24:h)*60+m-17*60};
+const E=[
+ ["17:30",20,'borough',"Barrel run","Smugglers race burning barrels from White Lion Lane up to the Black Horse",'b_barrel',1],
+ ["17:30",25,'comsq',"Children's procession","Around the St John's area",null,0],
+ ["17:35",25,'waterloo',"Children's procession","Market Street area",null,0],
+ ["17:45",25,'southst',"Children's procession","South Street",null,0],
+ ["17:55",15,'cliffe',"Ladies' barrel run","Cliffe Corner down Cliffe High St to the bridge",'c_barrel',0],
+ ["18:00",25,'comsq',"Procession of remembrance","Wreath laid at the War Memorial",'cs_mem',0],
+ ["18:10",20,'borough',"Silent march to the War Memorial","From Westgate St in darkness to the Death March; wreath, Last Post, silence, Reveille",'b_mem',1],
+ ["18:15",15,'cliffe',"Men's barrel run","Cliffe Corner to Cliffe Bridge",'c_barrel',0],
+ ["18:30",25,'borough',"Torches lit, back to HQ","War Memorial to White Lion Lane, to 'Sussex by the Sea'",'b_mem',1],
+ ["18:35",20,'waterloo',"Procession of remembrance","Wreath at the War Memorial",'w_mem',0],
+ ["18:50",25,'southst',"Remembrance, with the 17 crosses","Wreath at the War Memorial",'ss_mem',0],
+ ["19:15",30,'cliffe',"Second procession and wreath","To the War Memorial; burning tar barrel thrown off Cliffe Bridge into the Ouse",'c_mem',0],
+ ["19:20",60,'borough',"Forming up for the United Grand","Borough marches up the High St to St Anne's Crescent to join Commercial Square, Waterloo and Southover",'b_mem',1],
+ ["20:10",35,'southover',"Southover grand and town procession","From the King's Head via Bell Lane, Winterbourne Lane, Delaware Rd and Brighton Rd to Western Rd",'so_town',0],
+ ["20:25",60,'united',"United Grand Procession","St Anne's Crescent, Western Rd, Westgate, High St, past the War Memorial to the bottom of School Hill. Visiting Sussex societies follow; it takes about an hour to pass",'united',1],
+ ["20:30",60,'southst',"South Street fire and display","Railway Land, the earliest of the night",null,2,'F_southst'],
+ ["20:50",30,'southst',"Grand procession to fire site","South St, Cliffe High St, Railway Lane",'ss_grand',0],
+ ["21:00",25,'borough',"Tar barrel off Cliffe Bridge","After the United Grand, Borough goes through the precinct to throw its barrel in the river, back via Railway Lane",'b_bridge',1],
+ ["21:10",40,'cliffe',"Cliffe grand to Ham Lane","From the Dorset via Cliffe High St, Eastgate, Albion St, School Hill, Friars Walk and Lansdown Place",'c_grand',0],
+ ["21:30",45,'borough',"Borough grand to Landport Bottom","White Lion Lane, High St, St Anne's Hill, Western Rd, Nevill Rd",'b_grand',1],
+ ["21:30",40,'waterloo',"Waterloo grand to Malling","Market Lane, High St, School Hill, Eastgate; blazing barrel off Phoenix Causeway",'w_grand',0],
+ ["21:30",40,'comsq',"Commercial Square grand to Landport","Offham Rd, Kingsley Rd, Meridian Rd, Eridge Green",'cs_grand',0],
+ ["21:30",30,'southover',"Southover to Convent Field","Down to Mountfield Road",'so_fire',0],
+ ["21:30",75,'waterloo',"Waterloo fire site","Malling Recreation Ground",null,2,'F_waterloo'],
+ ["21:45",75,'comsq',"Commercial Square fire and display","Landport",null,2,'F_comsq'],
+ ["21:45",75,'southover',"Southover fire and display","Convent Field",null,2,'F_southover'],
+ ["22:00",60,'borough',"Borough bonfire and grand firework finale","Landport Bottom; display rarely starts before 22:00",null,1,'F_borough'],
+ ["22:15",45,'cliffe',"Cliffe display","Effigies, Enemies of Bonfire and tableau consigned to the flames, then the aerial display",null,1,'F_cliffe'],
+ ["23:00",30,'southst',"Barrel in the river and Bonfire Prayers","South Street finishes the night",null,0,'F_southst'],
+ ["23:30",30,'borough',"Final procession and Bonfire Prayers","Down the High St, round the War Memorial, back to the Law Courts; prayers, Auld Lang Syne, national anthem",'b_final',1]
+].map(([t,dur,soc,what,where,route,src,site])=>({t,start:tm(t),end:tm(t)+dur,soc,what,where,route,src,site}));
+
+// ---------- draw routes ----------
+const routesG=document.getElementById('routes');
+const RE={};
+for(const id in R){
+ const r=R[id];
+ const g=el('g',{},routesG);
+ el('path',{d:path(r.pts),class:'rt',stroke:'#0d0c0f','stroke-width':6},g);
+ const p=el('path',{d:path(r.pts),class:'rt',stroke:COLOR(r.soc),'stroke-width':r.soc==='united'?4:3,'stroke-dasharray':r.soc==='united'?'2 7':'none'},g);
+ const t=el('title',{},p);t.textContent=r.name;
+ RE[id]={g,p,r};
+}
+// ---------- draw markers ----------
+const marks=document.getElementById('marks');
+const MK=[];
+function addMark(p,draw,label,onclick,soc,anchor='start'){
+ const [x,y]=P(p);
+ const g=el('g',{class:'mk',tabindex:0,role:'button','aria-label':label},marks);
+ const inner=el('g',{},g);
+ draw(inner);
+ if(label){const tx=el('text',{x:anchor==='end'?-10:10,y:4,'text-anchor':anchor},inner);tx.textContent=label}
+ g.addEventListener('click',e=>{e.stopPropagation();onclick()});
+ g.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();onclick()}});
+ MK.push({g,inner,x,y,soc});
+ return g;
+}
+FIRES.forEach((f,i)=>{
+ f.mk=addMark(f.p,g=>{
+   el('circle',{r:18,fill:'url(#fireg)',class:'flame'},g);
+   el('circle',{r:6.5,fill:SOC[f.soc].hex,stroke:'#0d0c0f','stroke-width':2},g);
+ },SOC[f.soc].name,()=>showFire(i),f.soc, f.soc==='southst'||f.soc==='southover'?'end':'start');
+});
+SPOTS.forEach(s=>{
+ addMark(s.p,g=>{el('rect',{x:-4.5,y:-4.5,width:9,height:9,transform:'rotate(45)',fill:'#0d0c0f',stroke:'#ff8a3d','stroke-width':1.6},g)},
+   s.name.split(' (')[0],()=>info(s.name,s.text,'#ff8a3d'),null, s.name==='Cliffe Bridge'?'end':'start');
+});
+
+// ---------- info box ----------
+const infoEl=document.getElementById('info');
+function info(title,body,c){infoEl.style.setProperty('--c',c);infoEl.innerHTML='';const b=document.createElement('b');b.textContent=title;const s=document.createElement('span');s.textContent=body;const x=document.createElement('button');x.textContent='×';x.setAttribute('aria-label','Close');x.onclick=()=>infoEl.hidden=true;infoEl.append(x,b,s);infoEl.hidden=false}
+function showFire(i){const f=FIRES[i];info(SOC[f.soc].name+' · '+f.name,f.time+'. '+f.access+'. '+f.ticket+'.',SOC[f.soc].hex);
+ document.querySelectorAll('#fires .card').forEach((c,j)=>c.classList.toggle('sel',j===i))}
+
+// ---------- filter state ----------
+const on=new Set(Object.keys(SOC));on.add('united');
+let mode='time'; // 'time' or 'all'
+let focusRoute=null;
+const legend=document.getElementById('legend');
+[...Object.keys(SOC),'united'].forEach(s=>{
+ const b=document.createElement('button');b.className='chip';b.setAttribute('aria-pressed','true');
+ b.style.setProperty('--c',COLOR(s));b.innerHTML='<i></i>';b.append(s==='united'?'United Grand':SOC[s].name);
+ b.onclick=()=>{on.has(s)?on.delete(s):on.add(s);b.setAttribute('aria-pressed',on.has(s));render()};
+ legend.appendChild(b);
+});
+
+// ---------- clock ----------
+const clock=document.getElementById('clock'),nowEl=document.getElementById('now'),hap=document.getElementById('happening');
+const fmt=m=>{const h=Math.floor((m+17*60)/60)%24,mm=(m)%60;return String(h).padStart(2,'0')+':'+String(mm).padStart(2,'0')};
+function render(){
+ const m=+clock.value;nowEl.textContent=fmt(m);
+ const act=E.filter(e=>m>=e.start&&m<e.end&&on.has(e.soc));
+ const hotRoutes=new Set(act.map(e=>e.route).filter(Boolean));
+ const hotSites=new Set(act.map(e=>e.site).filter(Boolean));
+ for(const id in RE){
+  const {g,p,r}=RE[id];
+  const vis=on.has(r.soc);
+  g.classList.toggle('hid',!vis);
+  let lit;
+  if(focusRoute) lit=id===focusRoute;
+  else if(mode==='all') lit=true;
+  else lit=hotRoutes.has(id);
+  p.classList.toggle('dim',!lit);p.classList.toggle('hot',lit&&mode!=='all');
+  g.querySelector('path').classList.toggle('dim',!lit);
+ }
+ MK.forEach(k=>{ if(k.soc){ k.g.classList.toggle('hid',!on.has(k.soc)); } });
+ FIRES.forEach(f=>{const key='F_'+f.soc;const lit=mode==='all'||hotSites.has(key)||m>=tm(f.time.match(/\d\d:\d\d/)[0]);f.mk.classList.toggle('dim',!lit&&!focusRoute)});
+ hap.innerHTML='';
+ if(!act.length){hap.textContent='Between events. Crowds are moving, pubs are full.'}
+ else act.slice(0,4).forEach(e=>{const s=document.createElement('div');const b=document.createElement('b');b.style.color=COLOR(e.soc);b.textContent=(e.soc==='united'?'United':SOC[e.soc].name)+': ';s.append(b,e.what);hap.appendChild(s)});
+ if(act.length>4){const s=document.createElement('div');s.style.color='var(--ash)';s.textContent='+'+(act.length-4)+' more in the timeline';hap.appendChild(s)}
+ document.querySelectorAll('.ev').forEach((li,i)=>li.classList.toggle('on',act.includes(E[i])));
+}
+clock.addEventListener('input',()=>{mode='time';focusRoute=null;render()});
+document.getElementById('showall').onclick=()=>{mode=mode==='all'?'time':'all';focusRoute=null;document.getElementById('showall').textContent=mode==='all'?'Follow the clock':'Show all routes';render()};
+let timer=null;const playBtn=document.getElementById('play');
+playBtn.onclick=()=>{
+ if(timer){clearInterval(timer);timer=null;playBtn.textContent='▶ Play the evening';return}
+ mode='time';focusRoute=null;if(+clock.value>=420)clock.value=0;
+ playBtn.textContent='❚❚ Pause';
+ timer=setInterval(()=>{clock.value=Math.min(420,+clock.value+5);render();if(+clock.value>=420){clearInterval(timer);timer=null;playBtn.textContent='▶ Play the evening'}},450);
+};
+
+// ---------- timeline list ----------
+const tl=document.getElementById('tl');
+E.forEach(e=>{
+ const li=document.createElement('li');li.className='ev';li.tabIndex=0;li.style.setProperty('--c',COLOR(e.soc));
+ li.innerHTML='<span class="t"></span><span class="dot"></span><div><div class="what"></div><div class="where"></div></div>';
+ li.querySelector('.t').textContent=(e.src===2?'~':'')+e.t;
+ li.querySelector('.what').textContent=(e.soc==='united'?'':SOC[e.soc].name+': ')+e.what;
+ const w=li.querySelector('.where');w.textContent=e.where;
+ if(e.src===1){const s=document.createElement('span');s.className='src off';s.textContent='programme';w.append(' ',s)}
+ const go=()=>{clock.value=e.start+2;mode='time';focusRoute=e.route||null;render();
+   if(e.site){const f=FIRES.find(f=>'F_'+f.soc===e.site);showFire(FIRES.indexOf(f))}
+   else info((e.soc==='united'?'United Grand':SOC[e.soc].name)+' · '+e.t,e.what+'. '+e.where+'.',COLOR(e.soc));
+   if(window.innerWidth<900)document.getElementById('mapbox').scrollIntoView({behavior:'smooth',block:'start'})};
+ li.onclick=go;li.onkeydown=ev=>{if(ev.key==='Enter'){go()}};
+ tl.appendChild(li);
+});
+
+// ---------- fire cards ----------
+const firesEl=document.getElementById('fires');
+FIRES.forEach((f,i)=>{
+ const c=document.createElement('div');c.className='card';c.style.setProperty('--c',SOC[f.soc].hex);c.tabIndex=0;
+ c.innerHTML='<div class="top"><h3></h3><span class="big"></span></div><dl><dt>Where</dt><dd class="a"></dd><dt>Timing</dt><dd class="w"></dd><dt>Entry</dt><dd class="k"></dd></dl>';
+ c.querySelector('h3').textContent=SOC[f.soc].name+' · '+f.name;c.querySelector('.big').textContent=f.time;
+ c.querySelector('.a').textContent=f.access;c.querySelector('.w').textContent=f.when;c.querySelector('.k').textContent=f.ticket;
+ c.onclick=()=>{showFire(i);zoomTo(f.p,2.2)};
+ firesEl.appendChild(c);
+});
+// ---------- society cards ----------
+const socsEl=document.getElementById('socs');
+for(const k in SOC){const s=SOC[k];
+ const c=document.createElement('div');c.className='card';c.style.setProperty('--c',s.hex);
+ c.innerHTML='<div class="top"><h3></h3><span class="big"></span></div><dl><dt>Jumpers</dt><dd class="j"></dd><dt>Pioneers</dt><dd class="p"></dd><dt>HQ</dt><dd class="h"></dd><dt>Patch</dt><dd class="r"></dd></dl><p></p>';
+ c.querySelector('h3').textContent=s.name+(s.motto?' · '+s.motto:'');c.querySelector('.big').textContent=s.founded;
+ c.querySelector('.j').textContent=s.jumper;c.querySelector('.p').textContent=s.pioneers;c.querySelector('.h').textContent=s.hq;c.querySelector('.r').textContent=s.area;c.querySelector('p').textContent=s.notes;
+ socsEl.appendChild(c);}
+const extra=document.createElement('p');extra.className='note';extra.style.marginTop='12px';
+extra.textContent="Nevill Juvenile (1967) is the seventh Lewes society. It was set up for children on the Nevill estate and holds its own night a week or two before the Fifth, lighting its fire at Landport Bottom. On the Fifth itself, 25 to 30 visiting societies from around Sussex march behind the Lewes societies.";
+socsEl.after(extra);
+
+// ---------- history ----------
+const H=[
+ ["1555–57","Seventeen Protestants are burned at the stake in front of the Star Inn, where the Town Hall now stands, during Mary I's persecutions. Ten were held beforehand in the inn's undercroft. That is why Lewes's Fifth is as much about the martyrs as about Guy Fawkes, and why 17 burning crosses are carried through town."],
+ ["1605–06","The Gunpowder Plot is foiled and Parliament orders an annual day of thanksgiving on 5 November. For two centuries Lewes marks it in fits and starts, closer to a riot than a parade; Cromwell bans it and Charles II brings it back."],
+ ["1820s–1847","Gangs of 'Bonfire Boys' take over the streets with fires, fireworks and burning tar barrels. In 1838 a magistrate tangles with them on Cliffe Bridge, which Cliffe gives as the origin of throwing a blazing barrel into the river. In 1847 police are drafted in from London, the Riot Act is read, and the celebrations are pushed out to the fields of Wallands Park."],
+ ["1850–53","The celebrations are allowed back onto the High Street, now as organised processions. Cliffe and the Lewes Bonfire Society (later Lewes Borough) form in 1853, and most of the others follow later in the century."],
+ ["1863","Borough first carries the iron key of the old borough, still carried today as the sign of the Borough Boys' freedom of the streets on the night."],
+ ["1901","The Martyrs' Memorial obelisk goes up on Cliffe Hill, paid for by public subscription, naming the 17."],
+ ["1930s–50s","The town asks for the 'No Popery' banners and the effigy of Pope Paul V to go. Cliffe refuses, resigns from the Bonfire Council for a time, and in the 1950s is barred from the United Grand Procession. It still marches separately today."],
+ ["2003–2005","Cliffe buys its own fire site. Southover, lapsed since the 20th century, is revived in 2005."],
+ ["Today","About 3,000 people march in the processions. The fire sites burn effigies of Guy Fawkes, Pope Paul V and the year's villains, along with each society's tableau. The night is always the 5th unless it falls on a Sunday, when it moves to Saturday the 4th. The bangers underfoot are 'rookies', short for rook scarers."]
+];
+const hist=document.getElementById('hist');
+H.forEach(([y,t])=>{const p=document.createElement('p');const s=document.createElement('span');s.className='yr';s.textContent=y;p.append(s,t);hist.appendChild(p)});
+
+// ---------- tabs ----------
+document.querySelectorAll('.tab').forEach(t=>t.onclick=()=>{
+ document.querySelectorAll('.tab').forEach(x=>x.setAttribute('aria-selected',x===t));
+ document.querySelectorAll('.pane').forEach(p=>p.hidden=p.id!==t.dataset.p);
+});
+
+// ---------- pan / zoom ----------
+const svg=document.getElementById('map');
+const VB0={x:0,y:0,w:1000,h:757};let vb={...VB0};
+function setVB(){svg.setAttribute('viewBox',`${vb.x} ${vb.y} ${vb.w} ${vb.h}`);const z=VB0.w/vb.w;MK.forEach(k=>k.g.setAttribute('transform',`translate(${k.x} ${k.y}) scale(${Math.max(.45,1/Math.sqrt(z)).toFixed(3)})`));
+ svg.querySelectorAll('.st,.rv,.rl,.rt').forEach(p=>p.setAttribute('vector-effect','non-scaling-stroke'))}
+function zoomAt(cx,cy,f){const nw=Math.min(1400,Math.max(160,vb.w/f));const k=nw/vb.w;vb={x:cx-(cx-vb.x)*k,y:cy-(cy-vb.y)*k,w:nw,h:nw*757/1000};setVB()}
+function zoomTo(p,z){const [x,y]=P(p);const w=1000/z;vb={x:x-w/2,y:y-w*757/2000,w,h:w*757/1000};setVB()}
+const toSvg=(e)=>{const r=svg.getBoundingClientRect();return [vb.x+(e.clientX-r.left)/r.width*vb.w, vb.y+(e.clientY-r.top)/r.height*vb.h]};
+svg.addEventListener('wheel',e=>{e.preventDefault();const [x,y]=toSvg(e);zoomAt(x,y,e.deltaY<0?1.2:1/1.2)},{passive:false});
+const ptrs=new Map();let lastDist=0;
+svg.addEventListener('pointerdown',e=>{if(e.target.closest('.mk'))return;ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});svg.setPointerCapture(e.pointerId);svg.classList.add('drag')});
+svg.addEventListener('pointermove',e=>{
+ if(!ptrs.has(e.pointerId))return;const prev=ptrs.get(e.pointerId);const r=svg.getBoundingClientRect();
+ if(ptrs.size===1){vb.x-= (e.clientX-prev.x)/r.width*vb.w;vb.y-=(e.clientY-prev.y)/r.height*vb.h;setVB()}
+ ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});
+ if(ptrs.size===2){const [a,b]=[...ptrs.values()];const d=Math.hypot(a.x-b.x,a.y-b.y);if(lastDist){const mid={clientX:(a.x+b.x)/2,clientY:(a.y+b.y)/2};const [x,y]=toSvg(mid);zoomAt(x,y,d/lastDist)}lastDist=d}
+});
+const up=e=>{ptrs.delete(e.pointerId);lastDist=0;if(!ptrs.size)svg.classList.remove('drag')};
+svg.addEventListener('pointerup',up);svg.addEventListener('pointercancel',up);
+document.getElementById('zin').onclick=()=>zoomAt(vb.x+vb.w/2,vb.y+vb.h/2,1.4);
+document.getElementById('zout').onclick=()=>zoomAt(vb.x+vb.w/2,vb.y+vb.h/2,1/1.4);
+document.getElementById('zrs').onclick=()=>{vb={...VB0};setVB()};
+
+setVB();render();
+</script>
+</body>
+</html>
